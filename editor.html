@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>題庫編輯器｜兒時記趣密室逃脫</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* 與遊戲同一套配色：Pantone 622 C #B7CDC2（底）、608 C #E9E186（重點）、深綠 #2F5146（文字、標題列） */
+:root{--bg:#B7CDC2;--bg2:#A3BFB1;--paper:#F7F9F2;--line:#D7E4DC;--ink:#1E3830;--deep:#2F5146;--hi:#E9E186;--hi2:#C9BD52;--warn:#C8453B;--muted:#55706a;--serif:"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--deep);color:var(--paper)}
+.top h1{font-family:var(--serif);font-size:21px;margin:0;font-weight:900;letter-spacing:.04em}
+.top .state{font-size:14px;padding:3px 12px;border-radius:999px;background:#ffffff1f}
+.top .state.dirty{background:var(--hi);color:var(--ink);font-weight:700}
+.top .sp{flex:1}
+.b{border:0;border-radius:10px;padding:8px 16px;min-height:42px;background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 2px 0 var(--bg2)}
+.b:active{transform:translateY(1px)}
+.b.pri{background:var(--hi);box-shadow:0 2px 0 var(--hi2)}
+.b.dark{background:var(--deep);color:var(--hi);box-shadow:0 2px 0 #1a3029}
+.b.ghost{background:transparent;color:inherit;box-shadow:none;border:2px solid currentColor;opacity:.85}
+.b.danger{background:#fde3df;color:var(--warn);box-shadow:0 2px 0 #f0b9b1}
+.b.sm{min-height:34px;padding:4px 10px;font-size:14px}
+.b[disabled]{opacity:.45;pointer-events:none}
+</style>
+<header class="top">
+  <h1>題庫編輯器</h1>
+  <span class="state" id="state">載入中…</span>
+  <span class="sp"></span>
+  <button class="b ghost sm" id="bReload">重新載入</button>
+  <button class="b ghost sm" id="bBackup">備份紀錄</button>
+  <button class="b ghost sm" id="bStudent">學生畫面預覽</button>
+  <button class="b pri" id="bSave" disabled>儲存到試算表</button>
+</header>
+
+<style>
+main{max-width:1500px;margin:0 auto;padding:18px 24px 80px}
+.notice{background:var(--paper);border-left:6px solid var(--hi2);border-radius:10px;padding:10px 16px;margin-bottom:14px;font-size:15px}
+.notice.err{border-left-color:var(--warn);background:#fdf0ee}
+.notice ul{margin:4px 0 0;padding-left:20px}
+.lane{background:#ffffff59;border-radius:16px;padding:12px 16px 14px;margin-bottom:14px}
+.lane-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.lane-h .tag{background:var(--hi);border-radius:8px;padding:0 10px;font-size:14px;font-weight:700}
+.lane-h h2{font-family:var(--serif);font-size:20px;margin:0}
+.lane-h .code{font-size:14px;color:var(--muted)}
+.lane-h .sp{flex:1}
+.cards{display:flex;gap:12px;overflow-x:auto;padding-bottom:4px}
+.c{flex:none;width:176px;min-height:128px;border:0;border-radius:12px;background:var(--deep);color:var(--paper);text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:4px;position:relative}
+.c .ty{font-size:13px;color:var(--hi);font-weight:700}
+.c .ti{font-weight:700}
+.c .q{font-size:13px;opacity:.8;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.c .n{position:absolute;right:10px;top:8px;font-size:13px;opacity:.7}
+.c.bad{box-shadow:0 0 0 3px var(--warn)}
+.c.bad::after{content:"需修正";position:absolute;right:8px;bottom:8px;background:var(--warn);color:#fff;font-size:12px;border-radius:6px;padding:0 6px}
+.c.add{background:transparent;color:var(--deep);border:2px dashed var(--deep);align-items:center;justify-content:center;font-weight:700}
+.addroom{margin-top:6px}
+</style>
+<main>
+  <div id="notices"></div>
+  <div id="board"></div>
+  <button class="b dark addroom" id="bAddRoom">＋ 新增房間</button>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:#1E3830a6;display:grid;place-items:center;padding:16px}
+.dlg{background:var(--paper);border-radius:16px;box-shadow:0 20px 50px #0006;width:min(1300px,98vw);height:min(880px,94vh);display:grid;grid-template-columns:minmax(300px,44%) 1fr;overflow:hidden}
+.pv{background:#dfe9e3;display:flex;flex-direction:column;align-items:center;padding:14px;gap:10px;min-height:0}
+.pv .t{font-weight:700;font-family:var(--serif)}
+.frame{width:100%;flex:1;min-height:0;position:relative;overflow:hidden;border-radius:12px;background:var(--bg)}
+.frame iframe{position:absolute;left:0;top:0;width:820px;height:1100px;border:0;transform-origin:0 0}
+.pv .nav{display:flex;gap:8px;align-items:center}
+.ed{display:flex;flex-direction:column;min-height:0}
+.ed-h{display:flex;align-items:center;gap:16px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.ed-h .tabs{display:flex;gap:4px}
+.ed-h .tabs button{border:0;background:transparent;padding:6px 12px;border-radius:8px;color:var(--muted);font-weight:700}
+.ed-h .tabs button.on{background:var(--deep);color:var(--hi)}
+.ed-h .sp{flex:1}
+.x{border:0;background:transparent;font-size:26px;line-height:1;padding:4px 10px}
+.ed-b{flex:1;overflow:auto;padding:16px 20px 30px}
+.ed-f{display:flex;gap:10px;padding:10px 18px;border-top:1px solid var(--line);align-items:center}
+.fld{margin-bottom:16px}
+.fld>label,.fld>.lb{display:block;font-size:14px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.fld .help{font-size:13px;color:var(--muted);margin-top:4px}
+.in{width:100%;border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px}
+.in:focus{border-color:var(--deep);outline:none}
+textarea.in{resize:vertical;min-height:84px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.row .no{flex:none;width:26px;text-align:center;font-weight:700;color:var(--muted)}
+.row .in{flex:1}
+.row .mini{flex:none;border:0;background:var(--line);border-radius:8px;width:34px;height:34px;font-weight:700}
+.row .mini.del{background:#fde3df;color:var(--warn)}
+.row input[type=radio]{width:22px;height:22px;flex:none;accent-color:var(--deep)}
+.row select.in{flex:none;width:auto;min-width:140px}
+.eq{flex:none;color:var(--muted);font-weight:700}
+.digits{display:flex;gap:6px;flex-wrap:wrap}
+.digits button{width:48px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:22px;font-family:var(--serif);font-weight:700}
+.digits button.on{background:var(--deep);color:var(--hi);border-color:var(--deep)}
+.errs{background:#fdf0ee;border-left:5px solid var(--warn);border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:14px}
+.errs ul{margin:2px 0 0;padding-left:18px}
+.chk{display:flex;gap:8px;align-items:center}
+.chk input{width:22px;height:22px;accent-color:var(--deep)}
+@media (max-width:900px){.dlg{grid-template-columns:1fr;grid-template-rows:42% 58%;height:96vh}}
+.small{width:min(560px,96vw);height:auto;max-height:90vh;display:block;padding:22px 24px;overflow:auto}
+.small h2{font-family:var(--serif);margin:0 0 8px}
+.small .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.types button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;text-align:left}
+.types button b{display:block;font-size:17px}
+.types button span{font-size:13px;color:var(--muted)}
+.bk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;background:var(--deep);color:var(--paper);padding:10px 22px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0005}
+.toast.bad{background:var(--warn)}
+</style>
+<div id="layer"></div>
+
+<script>
+/* ============ 基本工具 ============ */
+const $ = (s,el=document)=>el.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const ZH = n => '〇一二三四五六七八九十'[n] || String(n);
+const TN = {match:'配對',order:'排序',classify:'分類',choice:'選擇',digit:'數字',write:'創作'};
+const TDESC = {match:'詞語連到意思，可加干擾選項',order:'片段依正確順序排，可加多餘片段',classify:'句子分到不同類別',choice:'單選題',digit:'答案是 0～9 的一個數字（產生碎片）',write:'終章最後的創作題'};
+const SCENES = [['eye','眼睛'],['net','蚊帳白鶴'],['wall','花臺土牆'],['toad','癩蝦蟆'],['duck','鴨子']];
+function toast(m,bad){ const t=document.createElement('div'); t.className='toast'+(bad?' bad':''); t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+function ls(k,v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
+
+/* 自製對話框（回傳按下的按鈕代號） */
+function ask(title, html, buttons){
+  return new Promise(res=>{
+    const o=document.createElement('div'); o.className='ov';
+    o.innerHTML=`<div class="dlg small"><h2>${esc(title)}</h2><div>${html}</div><div class="acts">${buttons.map(b=>`<button class="b ${b.cls||''}" data-v="${b.v}">${esc(b.t)}</button>`).join('')}</div></div>`;
+    $('#layer').appendChild(o);
+    o.onclick=e=>{ const b=e.target.closest('button[data-v]'); if(b){ o.remove(); res(b.dataset.v); } };
+    const f=o.querySelector('input'); if(f){ lastInput=''; setTimeout(()=>f.focus(),30);
+      f.addEventListener('keydown',e=>{ if(e.key==='Enter'){ const p=o.querySelector('.b.pri'); if(p) p.click(); } }); }
+  });
+}
+
+/* ============ 狀態 ============ */
+let lastInput='';
+let API='', PW='', CFG=null, HASH='', rooms=[], saved='', loadErrs=[];
+const DRAFT='ertongjiqu-editor-draft';
+
+/* ============ 連線 ============ */
+async function findApi(){
+  const q=new URLSearchParams(location.search).get('api'); if(q) return q;
+  try{ const t=await (await fetch('index.html',{cache:'no-store'})).text(); const m=t.match(/const API_URL = '([^']*)'/); if(m&&m[1]) return m[1]; }catch(e){}
+  const k=ls('ertongjiqu-editor-api'); if(k) return k;
+  const v=await ask('找不到後台網址','<p>請貼上 Apps Script「網頁應用程式」網址（結尾是 /exec）。<br>之後只要把網址填進 index.html 的 API_URL，這一步就會自動完成。</p><input class="in" id="apiIn" placeholder="https://script.google.com/macros/s/…/exec">',[{t:'確定',v:'ok',cls:'pri'}]);
+  return lastInput.trim();
+}
+async function post(o){
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:PW},o))});
+  return r.json();
+}
+async function login(force){
+  PW = force ? '' : (sessionStorage.getItem('ertongjiqu-editor-pw')||'');
+  while(true){
+    if(!PW){
+      await ask('輸入編輯密碼',`<p>編輯密碼在試算表選單「密室逃脫 → 設定網頁編輯密碼」設定，和學生用的老師密碼不同。</p><input class="in" type="password" id="pwIn" autocomplete="current-password">`,[{t:'登入',v:'ok',cls:'pri'}]);
+      PW=lastInput;
+    }
+    try{
+      const r=await post({action:'login'});
+      if(r.ok && r.hash!==undefined){ sessionStorage.setItem('ertongjiqu-editor-pw',PW); return true; }
+      if(r.ok){ PW=''; await ask('後台還是舊版','<p>Apps Script 還沒換成新版 Code.gs，或換了之後沒有用「新版本」重新部署。完成後再重新整理這一頁。</p>',[{t:'再試一次',v:'ok',cls:'pri'}]); continue; }
+      PW=''; await ask('無法登入',`<p>${esc(r.error||'登入失敗')}</p>`,[{t:'再試一次',v:'ok',cls:'pri'}]);
+    }catch(e){ PW=''; await ask('連不到後台',`<p>請確認網路，以及 Apps Script 已用「新版本」重新部署。</p><p style="font-size:13px;color:var(--muted)">${esc(String(e))}</p>`,[{t:'再試一次',v:'ok',cls:'pri'}]); }
+  }
+}
+/* 對話框關閉前記下輸入值（對話框移除後就讀不到了） */
+document.addEventListener('input',e=>{ if(e.target.id==='pwIn'||e.target.id==='apiIn') lastInput=e.target.value; });
+
+/* ============ 資料轉換 ============ */
+function fromCfg(c){
+  const fix=st=>{ st=clone(st); delete st.order;
+    if(st.type==='match'){ st.pairs=st.pairs||[]; st.extras=st.extras||[]; }
+    if(st.type==='order'){ st.items=st.items||[]; st.extras=st.extras||[]; }
+    if(st.type==='classify'){ st.cats=st.cats||[]; st.items=st.items||[]; }
+    if(st.type==='choice'){ st.opts=st.opts||[]; if(!(st.ans>=0)) st.ans=0; }
+    ['title','q','hint','explain','src'].forEach(k=>st[k]=st[k]||''); st.passage=!!st.passage; return st; };
+  const R=(c.rooms||[]).map(r=>({id:r.id,name:r.name||'',scene:r.scene||'eye',para:Number(r.para)||'',blurb:r.blurb||'',src:r.src||'',steps:(r.steps||[]).map(fix)}));
+  if(c.boss) R.push({id:'boss',name:c.boss.name||'終章',scene:c.boss.scene||'duck',para:'終章',blurb:c.boss.blurb||'',src:c.boss.src||'',steps:(c.boss.steps||[]).map(fix)});
+  return R;
+}
+const sorted = () => rooms.filter(r=>r.id!=='boss').sort((a,b)=>(Number(a.para)||99)-(Number(b.para)||99)).concat(rooms.filter(r=>r.id==='boss'));
+const lastDigit = r => { const d=[...r.steps].reverse().find(s=>s.type==='digit'); return d?String(d.ans||'?'):'?'; };
+function buildCfg(){
+  const S=sorted(), normal=S.filter(r=>r.id!=='boss'), boss=S.find(r=>r.id==='boss')||{name:'終章',scene:'duck',blurb:'',src:'',steps:[]};
+  return { ok:true, settings:CFG.settings, ext:CFG.ext, objects:CFG.objects,
+    rooms:normal.map(r=>Object.assign(clone(r),{para:Number(r.para)||0,digit:lastDigit(r)})),
+    boss:clone(boss), code:normal.map(lastDigit).join('') };
+}
+
+/* ============ 檢查（和後台規則一致；後台儲存時會再檢查一次） ============ */
+function validate(){
+  const E=[]; const add=(r,i,m)=>E.push({rid:r.id,idx:i,msg:m});
+  const S=sorted(), paras={};
+  S.forEach(r=>{
+    if(!r.name.trim()) add(r,-1,'房間名稱是空的');
+    if(r.id!=='boss'){
+      const p=Number(r.para); if(!(p>=1)) add(r,-1,'課文段落要填 1 以上的數字');
+      else if(paras[p]) add(r,-1,`課文段落「${p}」和「${paras[p]}」重複`); else paras[p]=r.name;
+    }
+    if(!r.steps.length){ add(r,-1,'這間房還沒有任何一道鎖'); return; }
+    const last=r.steps[r.steps.length-1];
+    if(r.id!=='boss' && last.type!=='digit') add(r,r.steps.length-1,'一般房間的最後一道鎖必須是「數字」題（產生數字碎片）');
+    if(r.id==='boss' && last.type!=='write') add(r,r.steps.length-1,'終章的最後一道鎖必須是「創作」題');
+    r.steps.forEach((st,i)=>{
+      const f=m=>add(r,i,m), blank=a=>a.some(x=>!String(x).trim());
+      if(st.type!=='write' && !st.q.trim()) f('題目是空的');
+      if(st.type==='match'){ if(st.pairs.length<2) f('配對至少要兩組'); if(st.pairs.some(p=>!p[0].trim()||!p[1].trim())) f('有配對的詞語或意思是空的'); if(st.pairs.some(p=>/[=＝]/.test(p[0]))) f('詞語裡不能有等號'); if(blank(st.extras)) f('有空白的干擾選項，請填寫或刪除'); }
+      if(st.type==='order'){ if(st.items.length<2) f('排序至少要兩個片段'); if(blank(st.items)||blank(st.extras)) f('有空白的片段，請填寫或刪除'); }
+      if(st.type==='classify'){ if(st.cats.length<2) f('分類至少要兩個類別'); if(blank(st.cats)) f('有空白的類別名稱'); if(new Set(st.cats.map(c=>c.trim())).size!==st.cats.length) f('類別名稱重複了'); if(!st.items.length) f('還沒有要分類的句子'); if(st.items.some(x=>!x[0].trim())) f('有空白的句子'); if(st.items.some(x=>/[=＝]/.test(x[0]))) f('句子裡不能有等號'); if(st.items.some(x=>!(x[1]>=0&&x[1]<st.cats.length))) f('有句子還沒選類別'); }
+      if(st.type==='choice'){ if(st.opts.length<2) f('選擇題至少要兩個選項'); if(blank(st.opts)) f('有空白的選項'); if(!(st.ans>=0&&st.ans<st.opts.length)) f('還沒勾選正確答案'); }
+      if(st.type==='digit' && !/^\d$/.test(String(st.ans))) f('請選 0～9 的一個數字當答案');
+      if(st.passage && !(CFG.ext&&CFG.ext.text)) f('勾了附延伸原文，但設定分頁的延伸原文是空的');
+    });
+  });
+  return E;
+}
+/* 後台錯誤訊息裡的「題庫第 N 列」換成房間名稱與第幾道鎖 */
+function mapServerErr(msg, sent){
+  const m=msg.match(/^題庫第 (\d+) 列：(.*)$/); if(!m) return msg;
+  let k=Number(m[1])-2;
+  for(const r of sent){ if(k<r.steps.length) return `「${r.name}」第 ${k+1} 道鎖：${m[2]}`; k-=r.steps.length; }
+  return msg;
+}
+
+/* ============ 狀態列、草稿 ============ */
+function changed(){
+  const dirty = JSON.stringify(rooms)!==saved;
+  const st=$('#state'); st.textContent=dirty?'有未儲存的變更':'已和試算表同步'; st.classList.toggle('dirty',dirty);
+  $('#bSave').disabled=!dirty;
+  if(dirty) ls(DRAFT,{hash:HASH,rooms,at:Date.now()}); else ls(DRAFT,null);
+  drawBoard(); schedulePreview();
+}
+window.addEventListener('beforeunload',e=>{ if(JSON.stringify(rooms)!==saved){ e.preventDefault(); e.returnValue=''; } });
+
+/* ============ 看板 ============ */
+function drawBoard(){
+  const errs=validate(), bad=new Set(errs.filter(e=>e.idx>=0).map(e=>e.rid+'|'+e.idx));
+  const S=sorted();
+  const code=S.filter(r=>r.id!=='boss').map(lastDigit).join('');
+  $('#notices').innerHTML =
+    (loadErrs.length?`<div class="notice err"><b>試算表目前有 ${loadErrs.length} 個格式問題，有問題的列沒有載入編輯器：</b><ul>${loadErrs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>在這裡儲存會用編輯器的內容整份覆蓋試算表，有問題的列會被移除（儲存前會自動備份）。</div>`:'')
+    +`<div class="notice">點卡片編輯題目，點「編輯房間」改名稱、場景圖、段落。寶盒密碼依課文段落自動組成：<b>${esc(code||'—')}</b>。上課時間請不要儲存變更。</div>`
+    +(errs.filter(e=>e.idx<0).length?`<div class="notice err"><b>房間設定需要修正：</b><ul>${errs.filter(e=>e.idx<0).map(e=>`<li>「${esc((rooms.find(r=>r.id===e.rid)||{}).name)}」：${esc(e.msg)}</li>`).join('')}</ul></div>`:'');
+  $('#board').innerHTML=S.map(r=>`<section class="lane">
+    <div class="lane-h"><span class="tag">${esc(r.src||(r.id==='boss'?'終章':`第${ZH(Number(r.para))}段`))}</span><h2>${esc(r.name||'（未命名）')}</h2>
+      ${r.id==='boss'?'<span class="code">寶盒打開後的終章</span>':`<span class="code">數字碎片 ${esc(lastDigit(r))}</span>`}
+      <span class="sp"></span><button class="b sm" data-room="${r.id}">編輯房間</button></div>
+    <div class="cards">${r.steps.map((st,i)=>`<button class="c ${bad.has(r.id+'|'+i)?'bad':''}" data-r="${r.id}" data-i="${i}"><span class="n">${i+1}</span><span class="ty">${TN[st.type]}</span><span class="ti">${esc(st.title||'（未命名）')}</span><span class="q">${esc(st.type==='write'?'學生仿寫一句誇飾或譬喻，老師驗收':st.q)}</span></button>`).join('')}
+      <button class="c add" data-addto="${r.id}">＋ 新增一道鎖</button></div></section>`).join('');
+}
+$('#board').onclick=e=>{
+  const c=e.target.closest('[data-r]'); if(c) return openStep(c.dataset.r,+c.dataset.i);
+  const a=e.target.closest('[data-addto]'); if(a) return addStep(a.dataset.addto);
+  const rm=e.target.closest('[data-room]'); if(rm) return openRoom(rm.dataset.room);
+};
+
+/* ============ 新增 ============ */
+const TEMPL = {
+  match:()=>({pairs:[['',''],['','']],extras:[]}),
+  order:()=>({items:['',''],extras:[]}),
+  classify:()=>({cats:['',''],items:[['',0]]}),
+  choice:()=>({opts:['','','',''],ans:0}),
+  digit:()=>({ans:''}),
+  write:()=>({})
+};
+function newStep(type){ return Object.assign({type,title:'',q:'',hint:'',explain:'',passage:false,src:''},TEMPL[type]()); }
+async function pickType(boss){
+  return new Promise(res=>{
+    const o=document.createElement('div'); o.className='ov';
+    const list=Object.keys(TN).filter(t=>t!=='write'||boss);
+    o.innerHTML=`<div class="dlg small"><h2>選擇題型</h2><div class="types">${list.map(t=>`<button data-t="${t}"><b>${TN[t]}</b><span>${TDESC[t]}</span></button>`).join('')}</div><div class="acts"><button class="b" data-t="">取消</button></div></div>`;
+    $('#layer').appendChild(o); o.onclick=e=>{ const b=e.target.closest('[data-t]'); if(b){ o.remove(); res(b.dataset.t); } };
+  });
+}
+async function addStep(rid){
+  const r=rooms.find(x=>x.id===rid); const t=await pickType(rid==='boss'); if(!t) return;
+  const st=newStep(t); const last=r.steps[r.steps.length-1];
+  let at=r.steps.length; if(last && (last.type==='digit'||last.type==='write') && t!=='digit' && t!=='write') at=r.steps.length-1;
+  r.steps.splice(at,0,st); changed(); openStep(rid,at);
+}
+$('#bAddRoom').onclick=()=>{
+  const ps=rooms.filter(r=>r.id!=='boss').map(r=>Number(r.para)||0), p=(ps.length?Math.max(...ps):0)+1;
+  const r={id:'r'+Date.now().toString(36),name:'新房間',scene:'eye',para:p,blurb:'',src:`第${ZH(p)}段`,steps:[Object.assign(newStep('digit'),{title:'碎片之鎖'})]};
+  rooms.splice(rooms.length-(rooms.some(x=>x.id==='boss')?1:0),0,r); changed(); openRoom(r.id);
+};
+
+/* ============ 編輯視窗（左預覽、右表單） ============ */
+let cur=null;   // {kind:'step'|'room', rid, idx, tab}
+function shell(title, tabs){
+  $('#layer').innerHTML=`<div class="ov" id="ov"><div class="dlg">
+    <div class="pv"><div class="t">學生看到的畫面</div><div class="frame" id="frame"><iframe id="ifr" src="index.html?embed=1" title="預覽"></iframe></div>
+      <div class="nav" id="pvnav"></div></div>
+    <div class="ed"><div class="ed-h"><b>${esc(title)}</b><div class="tabs" id="tabs">${tabs.map(t=>`<button data-tab="${t[0]}" class="${cur.tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><span class="sp"></span><button class="x" id="xClose" aria-label="關閉">×</button></div>
+      <div class="ed-b" id="form"></div><div class="ed-f" id="foot"></div></div></div></div>`;
+  $('#xClose').onclick=closeModal;
+  $('#ov').addEventListener('mousedown',e=>{ if(e.target.id==='ov') closeModal(); });
+  $('#tabs').onclick=e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; cur.tab=b.dataset.tab; $('#tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); drawForm(); };
+  fitFrame(); new ResizeObserver(fitFrame).observe($('#frame'));
+}
+function closeModal(){ cur=null; $('#layer').innerHTML=''; drawBoard(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && cur && !document.querySelector('.ov .small')) closeModal(); });
+function fitFrame(){ const f=$('#frame'), i=$('#ifr'); if(!f||!i) return; const k=Math.min(f.clientWidth/820, f.clientHeight/1100); i.style.transform=`scale(${k})`; }
+
+let iframeReady=false, pvTimer=0;
+window.addEventListener('message',e=>{ if(e.origin===location.origin && e.data && e.data.type==='ready'){ iframeReady=true; sendPreview(); } });
+function schedulePreview(){ clearTimeout(pvTimer); pvTimer=setTimeout(sendPreview,250); }
+function sendPreview(){
+  const i=$('#ifr'); if(!i||!cur||!iframeReady) return;
+  const msg={type:'show',cfg:buildCfg(),room:cur.rid,idx:cur.kind==='step'?cur.idx:0};
+  try{ i.contentWindow.postMessage(msg,location.origin); }catch(e){}
+}
+
+function openStep(rid,idx){
+  const r=rooms.find(x=>x.id===rid); if(!r||!r.steps[idx]) return;
+  cur={kind:'step',rid,idx,tab:(cur&&cur.kind==='step'&&cur.tab)||'main'}; iframeReady=false;
+  shell(`${r.name}・第 ${idx+1} 道鎖`,[['main','內容'],['hint','提示與解說'],['adv','進階']]);
+  $('#pvnav').innerHTML=`<button class="b sm" id="pPrev" ${idx===0?'disabled':''}>‹ 上一道</button><span>${idx+1} / ${r.steps.length}</span><button class="b sm" id="pNext" ${idx>=r.steps.length-1?'disabled':''}>下一道 ›</button>`;
+  $('#pPrev').onclick=()=>openStep(rid,idx-1); $('#pNext').onclick=()=>openStep(rid,idx+1);
+  $('#foot').innerHTML=`<span style="flex:1;font-size:13px;color:var(--muted)">修改會即時反映在左邊預覽；全部改完再按上方「儲存到試算表」。</span><button class="b pri" id="fDone">完成</button>`;
+  $('#fDone').onclick=closeModal;
+  drawForm();
+}
+function openRoom(rid){
+  const r=rooms.find(x=>x.id===rid); if(!r) return;
+  cur={kind:'room',rid,idx:0,tab:'main'}; iframeReady=false;
+  shell(`房間：${r.name}`,[['main','房間設定']]);
+  $('#pvnav').innerHTML='<span style="font-size:13px;color:var(--muted)">預覽顯示這間房的第一道鎖，左側是場景圖與開場文字</span>';
+  $('#foot').innerHTML=`${rid==='boss'?'':'<button class="b danger" id="fDel">刪除這間房</button>'}<span style="flex:1"></span><button class="b pri" id="fDone">完成</button>`;
+  $('#fDone').onclick=closeModal;
+  const d=$('#fDel'); if(d) d.onclick=async()=>{
+    const v=await ask('刪除房間',`<p>確定刪除「${esc(r.name)}」和裡面的 ${r.steps.length} 道鎖？<br>要按「儲存到試算表」才會真的寫入；儲存前會自動備份。</p>`,[{t:'取消',v:'no'},{t:'刪除',v:'yes',cls:'danger'}]);
+    if(v!=='yes') return; rooms=rooms.filter(x=>x.id!==rid); closeModal(); changed(); };
+  drawForm();
+}
+
+/* ============ 表單 ============ */
+const fld=(label,inner,help)=>`<div class="fld"><span class="lb">${label}</span>${inner}${help?`<div class="help">${help}</div>`:''}</div>`;
+const inp=(k,v,ph)=>`<input class="in" data-f="${k}" value="${esc(v)}" placeholder="${esc(ph||'')}">`;
+const ta=(k,v,ph)=>`<textarea class="in" data-f="${k}" placeholder="${esc(ph||'')}">${esc(v)}</textarea>`;
+function strList(key,arr,ph,opts={}){
+  return arr.map((v,i)=>`<div class="row">${opts.radio?`<input type="radio" name="ans" data-ans="${i}" ${opts.radio.ans===i?'checked':''} aria-label="設為正確答案">`:`<span class="no">${opts.num?i+1:'·'}</span>`}
+    <input class="in" data-l="${key}" data-i="${i}" value="${esc(v)}" placeholder="${esc(ph)}">
+    ${opts.move?`<button class="mini" data-act="up" data-l="${key}" data-i="${i}" title="上移">↑</button><button class="mini" data-act="down" data-l="${key}" data-i="${i}" title="下移">↓</button>`:''}
+    <button class="mini del" data-act="del" data-l="${key}" data-i="${i}" title="刪除">✕</button></div>`).join('')
+    +`<button class="b sm" data-act="add" data-l="${key}">＋ 新增</button>`;
+}
+function drawForm(){
+  const r=rooms.find(x=>x.id===cur.rid); const F=$('#form'); if(!r) return;
+  if(cur.kind==='room'){
+    F.innerHTML = fld('房間名稱',inp('name',r.name))
+      + fld('場景圖',`<select class="in" data-f="scene">${SCENES.map(s=>`<option value="${s[0]}" ${r.scene===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select>`)
+      + (r.id==='boss'?'':fld('課文段落（第幾段）',`<input class="in" type="number" min="1" max="20" data-f="para" value="${esc(r.para)}" style="width:120px">`,'寶盒密碼依這個數字由小到大排列。'))
+      + fld('出處說明',inp('src',r.src,'例如：第二段・分述一：夏蚊成雷'),'顯示在房間標籤與寶盒格子下方；「：」前面的部分會出現在寶盒。')
+      + fld('開場文字',ta('blurb',r.blurb,'學生進入房間時看到的情境描述'));
+    bindForm(r); return;
+  }
+  const st=r.steps[cur.idx]; let h='';
+  const errs=validate().filter(e=>e.rid===r.id&&e.idx===cur.idx);
+  if(errs.length) h+=`<div class="errs"><b>這道鎖需要修正：</b><ul>${errs.map(e=>`<li>${esc(e.msg)}</li>`).join('')}</ul></div>`;
+  if(cur.tab==='main'){
+    h+=`<div style="display:flex;gap:12px">${fld('鎖名',inp('title',st.title,'例如：注釋鎖'))}${fld('題型',`<select class="in" id="typeSel">${Object.keys(TN).filter(t=>t!=='write'||r.id==='boss').map(t=>`<option value="${t}" ${st.type===t?'selected':''}>${TN[t]}</option>`).join('')}</select>`)}</div>`;
+    if(st.type==='write') h+=`<div class="notice">創作題的題目由遊戲自動產生：從「設定」分頁的「創作物件」隨機抽一個，請學生寫一句誇飾或譬喻，老師用老師密碼驗收。</div>`;
+    else h+=fld('題目',ta('q',st.q,'學生看到的題目文字'));
+    if(st.type==='match') h+=fld('配對（左：詞語　右：意思）',st.pairs.map((p,i)=>`<div class="row"><span class="no">${i+1}</span><input class="in" data-pair="${i}" data-side="0" value="${esc(p[0])}" placeholder="詞語"><span class="eq">＝</span><input class="in" data-pair="${i}" data-side="1" value="${esc(p[1])}" placeholder="意思"><button class="mini del" data-act="delpair" data-i="${i}">✕</button></div>`).join('')+`<button class="b sm" data-act="addpair">＋ 新增一組</button>`,'遊戲會把左右兩邊各自打亂。')
+        + fld('干擾用的多餘意思（可不填）',strList('extras',st.extras,'不會被配到的意思'));
+    if(st.type==='order') h+=fld('片段（依正確順序）',strList('items',st.items,'片段文字',{num:1,move:1}),'照正確順序填，遊戲會自動打亂。')
+        + fld('多餘片段（可不填）',strList('extras',st.extras,'不該放進格子的干擾片段'));
+    if(st.type==='classify') h+=fld('類別',strList('cats',st.cats,'類別名稱'))
+        + fld('要分類的句子',st.items.map((x,i)=>`<div class="row"><span class="no">${i+1}</span><input class="in" data-ci="${i}" value="${esc(x[0])}" placeholder="句子"><select class="in" data-cc="${i}">${st.cats.map((c,k)=>`<option value="${k}" ${x[1]===k?'selected':''}>${esc(c||`類別${k+1}`)}</option>`).join('')}</select><button class="mini del" data-act="delci" data-i="${i}">✕</button></div>`).join('')+`<button class="b sm" data-act="addci">＋ 新增句子</button>`);
+    if(st.type==='choice') h+=fld('選項（點左邊圓圈設定正確答案）',strList('opts',st.opts,'選項文字',{radio:{ans:st.ans},move:1}),'遊戲會自動打亂選項順序。');
+    if(st.type==='digit') h+=fld('答案（這間房的數字碎片）',`<div class="digits">${[0,1,2,3,4,5,6,7,8,9].map(n=>`<button data-digit="${n}" class="${String(st.ans)===String(n)?'on':''}">${n}</button>`).join('')}</div>`, r.id==='boss'?'':'房間的最後一道數字題就是碎片，寶盒密碼會跟著更新。');
+  } else if(cur.tab==='hint'){
+    h+=fld('提示',ta('hint',st.hint,'學生按「提示」時看到的文字（會扣時間）'),'留空＝這題不能用提示。');
+    h+=fld('解說',ta('explain',st.explain,'答對後顯示的說明'),st.type==='choice'?'選擇題答對後顯示。':'目前只有選擇題會顯示解說。');
+  } else {
+    h+=fld('出處',inp('src',st.src,r.src||'留空＝沿用房間的出處說明'),'只有這題考到別段時才要填，例如「第二段＋第四段」。');
+    h+=fld('附延伸原文',`<label class="chk"><input type="checkbox" data-f="passage" ${st.passage?'checked':''}>在題目上方顯示「設定」分頁的延伸原文</label>`);
+    h+=fld('順序',`<button class="b sm" data-act="mvl" ${cur.idx===0?'disabled':''}>往前移</button> <button class="b sm" data-act="mvr" ${cur.idx>=r.steps.length-1?'disabled':''}>往後移</button>`);
+    const others=rooms.filter(x=>x.id!==r.id && (st.type!=='write'||x.id==='boss'));
+    h+=fld('移到其他房間',`<div class="row"><select class="in" id="mvRoom">${others.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="b sm" data-act="mvroom">移過去</button></div>`,'會放在那間房最後一道數字題之前。');
+    h+=fld('刪除',`<button class="b danger sm" data-act="delstep">刪除這道鎖</button>`);
+  }
+  F.innerHTML=h; bindForm(r,st);
+}
+function bindForm(r,st){
+  const F=$('#form');
+  const after=redraw=>{ changed(); if(redraw) drawForm(); else refreshErrs(); };
+  F.oninput=e=>{
+    const t=e.target, obj=st||r;
+    if(t.dataset.f){ obj[t.dataset.f] = t.type==='checkbox'?t.checked:(t.dataset.f==='para'?(t.value===''?'':Number(t.value)):t.value); return after(t.type==='checkbox'); }
+    if(t.dataset.l){ st[t.dataset.l][+t.dataset.i]=t.value; return after(); }
+    if(t.dataset.pair){ st.pairs[+t.dataset.pair][+t.dataset.side]=t.value; return after(); }
+    if(t.dataset.ci){ st.items[+t.dataset.ci][0]=t.value; return after(); }
+  };
+  F.onchange=e=>{
+    const t=e.target;
+    if(t.dataset.cc){ st.items[+t.dataset.cc][1]=+t.value; return after(); }
+    if(t.dataset.ans){ st.ans=+t.dataset.ans; return after(); }
+    if(t.id==='typeSel') return switchType(r,st,t.value);
+    if(t.dataset.f==='scene'){ r.scene=t.value; return after(); }
+  };
+  F.onclick=async e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.digit!==undefined){ st.ans=b.dataset.digit; return after(true); }
+    const a=b.dataset.act; if(!a) return;
+    const L=b.dataset.l, i=+b.dataset.i;
+    if(a==='add'){ st[L].push(''); after(true); const ins=F.querySelectorAll(`input[data-l="${L}"]`); ins[ins.length-1]?.focus(); return; }
+    if(a==='del'){ st[L].splice(i,1); if(L==='opts'&&st.ans>=st.opts.length) st.ans=Math.max(0,st.opts.length-1); if(L==='opts'&&i<st.ans) st.ans--; if(L==='cats') st.items.forEach(x=>{ if(x[1]===i) x[1]=-1; else if(x[1]>i) x[1]--; }); return after(true); }
+    if(a==='up'||a==='down'){ const j=a==='up'?i-1:i+1; if(j<0||j>=st[L].length) return; [st[L][i],st[L][j]]=[st[L][j],st[L][i]]; if(L==='opts'){ if(st.ans===i) st.ans=j; else if(st.ans===j) st.ans=i; } return after(true); }
+    if(a==='addpair'){ st.pairs.push(['','']); return after(true); }
+    if(a==='delpair'){ st.pairs.splice(i,1); return after(true); }
+    if(a==='addci'){ st.items.push(['',0]); return after(true); }
+    if(a==='delci'){ st.items.splice(i,1); return after(true); }
+    if(a==='mvl'||a==='mvr'){ const j=cur.idx+(a==='mvl'?-1:1); [r.steps[cur.idx],r.steps[j]]=[r.steps[j],r.steps[cur.idx]]; changed(); return openStep(r.id,j); }
+    if(a==='mvroom'){ const to=rooms.find(x=>x.id===$('#mvRoom').value); if(!to) return; r.steps.splice(cur.idx,1);
+      const last=to.steps[to.steps.length-1]; let at=to.steps.length; if(last&&(last.type==='digit'||last.type==='write')&&st.type!=='digit'&&st.type!=='write') at--;
+      to.steps.splice(at,0,st); changed(); toast(`已移到「${to.name}」`); return openStep(to.id,at); }
+    if(a==='delstep'){ const v=await ask('刪除這道鎖',`<p>確定刪除「${esc(st.title||'未命名')}」？要按「儲存到試算表」才會真的寫入。</p>`,[{t:'取消',v:'no'},{t:'刪除',v:'yes',cls:'danger'}]);
+      if(v!=='yes') return; r.steps.splice(cur.idx,1); changed(); if(r.steps.length) openStep(r.id,Math.min(cur.idx,r.steps.length-1)); else closeModal(); }
+  };
+}
+function refreshErrs(){
+  if(!cur||cur.kind!=='step') return;
+  const old=$('#form .errs'); const errs=validate().filter(e=>e.rid===cur.rid&&e.idx===cur.idx);
+  const html=errs.length?`<b>這道鎖需要修正：</b><ul>${errs.map(e=>`<li>${esc(e.msg)}</li>`).join('')}</ul>`:'';
+  if(old){ if(html) old.innerHTML=html; else old.remove(); }
+  else if(html){ const d=document.createElement('div'); d.className='errs'; d.innerHTML=html; $('#form').prepend(d); }
+}
+/* 換題型：保留共同欄位；各題型自己的內容暫存起來，換回來時還在 */
+function switchType(r,st,t){
+  st._stash=st._stash||{};
+  const own={match:['pairs','extras'],order:['items','extras'],classify:['cats','items'],choice:['opts','ans'],digit:['ans'],write:[]};
+  st._stash[st.type]={}; own[st.type].forEach(k=>{ st._stash[st.type][k]=clone(st[k]); delete st[k]; });
+  const keep=st._stash[t];
+  // 好心轉換：清單型題目之間，盡量把文字搬過去
+  const texts = (st._stash[st.type].items||st._stash[st.type].opts||(st._stash[st.type].pairs||[]).map(p=>p[0])||[]).map(x=>Array.isArray(x)?x[0]:x).filter(Boolean);
+  Object.assign(st, TEMPL[t](), keep?clone(keep):{});
+  if(!keep && texts.length){
+    if(t==='order') st.items=texts.slice();
+    if(t==='choice') st.opts=texts.slice();
+    if(t==='classify') st.items=texts.map(x=>[x,0]);
+    if(t==='match') st.pairs=texts.map(x=>[x,'']);
+  }
+  st.type=t; changed(); drawForm();
+}
+/* 儲存前移除暫存欄位 */
+const clean = R => R.map(r=>Object.assign(clone(r),{steps:r.steps.map(s=>{ const c=clone(s); delete c._stash; return c; })}));
+
+/* ============ 儲存、載入、備份 ============ */
+async function load(){
+  $('#state').textContent='載入中…';
+  const c=await (await fetch(API,{cache:'no-store'})).json();
+  if(!c.rooms){ throw new Error((c.errors||['後台回傳格式不對']).join('；')); }
+  if(c.editor===false){ await ask('還沒開啟網頁編輯','<p>請先在試算表選單執行「密室逃脫 → 設定網頁編輯密碼」。如果選單裡沒有這一項，代表 Apps Script 還沒換成新版 Code.gs 並重新部署。</p>',[{t:'知道了',v:'ok',cls:'pri'}]); }
+  CFG=c; HASH=c.hash||''; loadErrs=c.ok?[]:(c.errors||[]);
+  rooms=fromCfg(c); saved=JSON.stringify(rooms);
+  const d=ls(DRAFT);
+  if(d && d.rooms && JSON.stringify(d.rooms)!==saved){
+    const when=new Date(d.at).toLocaleString('zh-TW');
+    const same=d.hash===HASH;
+    const v=await ask('找到沒儲存的草稿',`<p>${esc(when)} 有一份還沒儲存到試算表的編輯內容。</p>${same?'':'<p style="color:var(--warn)">注意：試算表在那之後被改過，套用草稿後儲存會覆蓋那些修改（會先自動備份）。</p>'}`,[{t:'丟掉草稿',v:'no'},{t:'繼續編輯草稿',v:'yes',cls:'pri'}]);
+    if(v==='yes') rooms=d.rooms; else ls(DRAFT,null);
+  }
+  changed();
+}
+async function save(force){
+  const errs=validate();
+  if(errs.length){ toast(`還有 ${errs.length} 個地方需要修正（紅框卡片）`,true); return; }
+  const sent=sorted();
+  $('#bSave').disabled=true; $('#state').textContent='儲存中…';
+  let r;
+  try{ r=await post({action:'save',baseHash:HASH,force:!!force,rooms:clean(sent)}); }
+  catch(e){ toast('連不到後台，變更還保留在這台電腦上，稍後再存',true); return changed(); }
+  if(r.ok){ CFG=r.config; HASH=r.config.hash; loadErrs=[]; rooms=fromCfg(r.config); saved=JSON.stringify(rooms); ls(DRAFT,null); changed(); toast('已儲存到試算表，學生重新整理就會看到'); return; }
+  if(r.auth){ await login(true); return save(force); }
+  if(r.conflict){
+    const v=await ask('試算表剛被改過',`<p>${esc(r.error)}</p><p>你可以重新載入試算表的最新內容（放棄這裡的修改），或用這裡的內容覆蓋（覆蓋前會自動備份，之後可從「備份紀錄」還原）。</p>`,[{t:'取消',v:'no'},{t:'重新載入',v:'reload'},{t:'用我的內容覆蓋',v:'force',cls:'danger'}]);
+    if(v==='force') return save(true);
+    if(v==='reload'){ ls(DRAFT,null); return load(); }
+    return changed();
+  }
+  const list=(r.errors||[r.error||'儲存失敗']).map(m=>mapServerErr(m,sent));
+  await ask('沒有儲存',`<p>後台檢查發現問題：</p><ul>${list.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`,[{t:'回去修改',v:'ok',cls:'pri'}]);
+  changed();
+}
+async function showBackups(){
+  let r; try{ r=await post({action:'backups'}); }catch(e){ return toast('連不到後台',true); }
+  if(r.auth){ await login(true); return showBackups(); }
+  const list=(r.list||[]);
+  const o=document.createElement('div'); o.className='ov';
+  o.innerHTML=`<div class="dlg small"><h2>備份紀錄</h2><p style="font-size:14px;color:var(--muted)">每次從網頁儲存或還原前，都會自動備份當下的試算表內容（保留最近 30 次）。</p>
+    ${list.length?list.map(b=>`<div class="bk"><span>${esc(new Date(b.time).toLocaleString('zh-TW'))}<br><small style="color:var(--muted)">${esc(b.note)}</small></span>${b.ok?`<button class="b sm" data-row="${b.row}">還原成這一版</button>`:'<small>存於備份分頁</small>'}</div>`).join(''):'<p>還沒有備份。</p>'}
+    <div class="acts"><button class="b" data-close>關閉</button></div></div>`;
+  $('#layer').appendChild(o);
+  o.onclick=async e=>{
+    if(e.target.closest('[data-close]')) return o.remove();
+    const b=e.target.closest('[data-row]'); if(!b) return;
+    const v=await ask('還原備份','<p>試算表的「房間」「題庫」會換成這一版。目前的內容會先自動備份。</p>'+(JSON.stringify(rooms)!==saved?'<p style="color:var(--warn)">你在編輯器裡還沒儲存的修改會被丟掉。</p>':''),[{t:'取消',v:'no'},{t:'還原',v:'yes',cls:'danger'}]);
+    if(v!=='yes') return;
+    const res=await post({action:'restore',row:+b.dataset.row});
+    o.remove();
+    if(res.ok){ CFG=res.config; HASH=res.config.hash; loadErrs=res.config.ok?[]:(res.config.errors||[]); rooms=fromCfg(res.config); saved=JSON.stringify(rooms); ls(DRAFT,null); changed(); toast('已還原'); }
+    else toast(res.error||'還原失敗',true);
+  };
+}
+$('#bSave').onclick=()=>save(false);
+$('#bBackup').onclick=showBackups;
+$('#bStudent').onclick=()=>window.open('index.html?preview=1','_blank');
+$('#bReload').onclick=async()=>{
+  if(JSON.stringify(rooms)!==saved){ const v=await ask('重新載入','<p>重新載入會丟掉還沒儲存的修改。</p>',[{t:'取消',v:'no'},{t:'重新載入',v:'yes',cls:'danger'}]); if(v!=='yes') return; ls(DRAFT,null); }
+  load().catch(err=>toast('載入失敗：'+err.message,true));
+};
+
+/* ============ 啟動 ============ */
+(async()=>{
+  API=await findApi();
+  if(!API){ $('#state').textContent='沒有後台網址'; return; }
+  ls('ertongjiqu-editor-api',API);
+  await login(false);
+  try{ await load(); }catch(err){ $('#state').textContent='載入失敗'; await ask('載入失敗',`<p>${esc(err.message)}</p>`,[{t:'知道了',v:'ok',cls:'pri'}]); }
+})();
+</script>
+</body>
+</html>

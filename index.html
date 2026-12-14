@@ -63,7 +63,13 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;b
 .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:12px 0;margin-bottom:8px;background:linear-gradient(#B7CDC2 70%,#B7CDC200)}
 .bar .t{flex:1;font-family:var(--serif);font-weight:700;font-size:22px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{border:2px solid #2F514640;background:#F7F9F2cc;color:var(--ink);border-radius:999px;padding:6px 16px;min-height:48px;font-weight:700;white-space:nowrap}
+.srcs{display:inline-block;align-self:flex-start;background:var(--gold);color:var(--ink);border-radius:8px;padding:0 10px;font-size:15px;font-weight:700;margin-bottom:2px}
+.side-src{display:block;margin:12px 4px 0;font-size:16px}
+.from{display:inline-block;margin:0 0 6px 8px;border:2px solid var(--deep);color:var(--deep);border-radius:8px;padding:0 10px;font-size:15px;font-weight:700}
+.disp small{line-height:1.35}
+body.embed #bTeacher,body.embed #bPrev,body.embed #bSnd,body.embed #bNet,body.embed #bBack{display:none!important}
 .pvtag{display:inline-block;background:var(--gold);color:var(--ink);font-family:var(--sans);font-size:15px;border-radius:8px;padding:1px 10px;margin-right:8px;vertical-align:middle}
+.srcline{background:var(--net);border:2px solid var(--gold2);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:17px}
 .errlist{background:#fde3df;border-left:6px solid var(--crane);border-radius:10px;padding:12px 16px;margin:0 0 18px;font-size:17px}
 .errlist li{margin:2px 0}
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
@@ -293,6 +299,7 @@ let ROOMS = [
 ];
 let ORDER = ['eye','net','wall','toad']; // 對應第一～第四段
 ROOMS.forEach((r,i)=>r.para=i+1);
+
 let OBJECTS = [
  {show:'飄在陽光裡的粉筆灰',key:'粉筆灰'},{show:'窗外落下的雨滴',key:'雨'},{show:'便當冒出的熱氣',key:'熱氣'},{show:'天花板的日光燈',key:'日光燈'},{show:'操場上吹過的風',key:'風'}
 ];
@@ -323,6 +330,13 @@ let BOSS = {
  ]
 };
 
+/* 每間房、每道鎖的課文出處（內建題目用；線上題庫用試算表的「出處說明」「出處」欄） */
+(()=>{ const RS={eye:'第一段・總說',net:'第二段・分述一：夏蚊成雷',wall:'第三段・分述二：花臺山林',toad:'第四段・分述三：二蟲相鬥'};
+  const QS={'eye|結構鎖':'全文：總說＋分述','eye|碎片之鎖':'第二～四段・分述','net|修辭鎖':'第二段＋第四段','toad|語氣鎖':'第二～四段'};
+  ROOMS.forEach(r=>{ r.src=RS[r.id]; r.steps.forEach(st=>{ st.src=QS[r.id+'|'+st.title]||''; }); });
+  BOSS.src='課文之後・課本未收錄的原文';
+  const BQ={'句型鎖':'延伸原文＋課文第二、四段','態度鎖':'延伸原文＋課文第一段'}; BOSS.steps.forEach(st=>{ st.src=BQ[st.title]||''; }); })();
+
 /* ===================== 狀態 ===================== */
 const KEY = 'ertongjiqu-escape-v1', KEYSET = 'ertongjiqu-escape-set-v1', KEYQ = 'ertongjiqu-escape-queue-v1', KEYCFG = 'ertongjiqu-escape-cfg-v1';
 const fresh = () => ({team:'',t0:0,penalty:0,hints:0,rooms:{},digits:{},bossStep:0,obj:-1,sentence:'',finishedAt:0,codeOk:false,wrongs:0,cls:'',reported:false});
@@ -330,12 +344,15 @@ function ld(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}c
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let S = Object.assign(fresh(), ld(KEY)||{});
 let SET = Object.assign({}, DEFAULT_SET, ld(KEYSET)||{});
-let REMOTE = false, BANKMSG = '', BANKERRS = [];
+let REMOTE = false, BANKMSG = '', BANKERRS = [], BANKSRC = '';
 const ZH = n => '〇一二三四五六七八九十'[n] || String(n);
+const roomSrc = r => r.src || (r.id==='boss' ? '延伸閱讀' : `第${ZH(r.para)}段`);
+const shortSrc = r => roomSrc(r).split('：')[0].replace('・',' ');
+const stepSrc = (r,st) => (st && st.src) || roomSrc(r);
 function applyConfig(c){
   const sc = x => SCENE[x] ? x : 'eye';
-  ROOMS = c.rooms.map(r=>({id:r.id,name:r.name,scene:sc(r.scene),digit:String(r.digit),para:r.para,blurb:r.blurb,steps:r.steps}));
-  BOSS = {id:'boss',name:c.boss.name,scene:sc(c.boss.scene),blurb:c.boss.blurb,steps:c.boss.steps};
+  ROOMS = c.rooms.map(r=>({id:r.id,name:r.name,scene:sc(r.scene),digit:String(r.digit),para:r.para,blurb:r.blurb,src:r.src||'',steps:r.steps}));
+  BOSS = {id:'boss',name:c.boss.name,scene:sc(c.boss.scene),blurb:c.boss.blurb,src:c.boss.src||'',steps:c.boss.steps};
   EXT = c.ext; OBJECTS = c.objects; ORDER = ROOMS.map(r=>r.id); CODE = c.code;
   SET = Object.assign({}, DEFAULT_SET, c.settings); REMOTE = true;
 }
@@ -359,6 +376,7 @@ async function flush(){
 function updNet(){ const n=$('#bNet'); if(n){ n.classList.toggle('hide',!Q.length); n.textContent=`⚠ ${Q.length} 筆待上傳`; } }
 setInterval(flush,15000); window.addEventListener('online',flush);
 let PREVIEW = false;
+const EMBED = /[?&]embed=1/.test(location.search);   // 被網頁編輯器嵌入當即時預覽
 const save = () => { if(!PREVIEW) sv(KEY,S); }, saveSet = () => sv(KEYSET,SET);
 let cur = null;   // 目前步驟的暫時狀態
 let view = 'title';
@@ -379,6 +397,7 @@ function hintsLeft(){ return Math.max(0,SET.hints-S.hints); }
    由瀏覽器即時合成，沒有版權問題。設定「背景音樂」可改成「關閉」或 mp3 檔名。 */
 const SND = { ctx:null, master:null, on:true, started:false, timer:0, next:0, step:0, audio:null };
 try{ SND.on = localStorage.getItem('ertongjiqu-sound')!=='off'; }catch(e){}
+if(EMBED) SND.on = false;
 function actx(){
   if(!SND.ctx){ const C=window.AudioContext||window.webkitAudioContext; if(!C) return null;
     SND.ctx=new C(); SND.master=SND.ctx.createGain(); SND.master.gain.value=SND.on?1:0; SND.master.connect(SND.ctx.destination);
@@ -498,11 +517,12 @@ function goHub(){
   const got = ORDER.filter(id=>S.digits[id]!==undefined).length, need = ORDER.length;
   const doors = ROOMS.map(r=>{
     const d=S.digits[r.id], done=d!==undefined, prog=S.rooms[r.id]||0;
-    return `<button class="door ${done?'done':''}" data-room="${r.id}"><div class="pic">${SCENE[r.scene]}</div><div class="tx"><div class="nm">${r.name}</div><div class="st">${done?`<span class="key">${d}</span>已解開`:(prog?`進行中（${prog}/${r.steps.length}）`:'尚未進入')}</div></div></button>`;
+    return `<button class="door ${done?'done':''}" data-room="${r.id}"><div class="pic">${SCENE[r.scene]}</div><div class="tx"><div class="srcs">${esc(roomSrc(r))}</div><div class="nm">${r.name}</div><div class="st">${done?`<span class="key">${d}</span>已解開`:(prog?`進行中（${prog}/${r.steps.length}）`:'尚未進入')}</div></div></button>`;
   }).join('');
   g.innerHTML = bar('房間地圖',{back:false}) + `
+   ${PREVIEW?`<div class="srcline">${srcText()}</div>`:''}
    ${PREVIEW&&BANKERRS.length?`<div class="errlist"><b>題庫有 ${BANKERRS.length} 個問題，學生端目前會改用上次成功下載的題目：</b><ul>${BANKERRS.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
-   <div class="card" style="margin-bottom:18px"><h2>${ROOMS.length} 間房間，任選順序</h2><div class="muted">每間解開後會得到一枚數字碎片。寶盒要<b>依課文段落順序</b>輸入，所以要記得每間房對應哪一段。</div></div>
+   <div class="card" style="margin-bottom:18px"><h2>${ROOMS.length} 間房間，任選順序</h2><div class="muted">每間解開後會得到一枚數字碎片。房間上的黃色標籤是它出自課文的哪一段，寶盒要<b>依課文段落順序</b>輸入。</div></div>
    <div class="hub-grid">${doors}</div>
    <div class="chest"><div style="font-size:56px">🧰</div><div><h2>寶盒密碼鎖</h2><p>${got<need?`還差 ${need-got} 枚數字碎片`:'碎片都到手了，可以開鎖'}</p></div><button class="btn primary" id="bChest" ${got<need?'disabled':''}>輸入密碼</button></div>`;
   wireBar();
@@ -544,8 +564,8 @@ function draw(){
   const g=$('#vGame'); $('#vTitle').classList.add('hide'); g.classList.remove('hide');
   const dots = r.steps.map((_,i)=>`<i class="${i<idx?'on':i===idx?'now':''}"></i>`).join('');
   g.innerHTML = bar(r.name) + `<div class="room">
-    <aside class="side">${SCENE[r.scene]}<p>${r.blurb}</p><div class="dots">${dots}</div></aside>
-    <section class="card" id="puz"><span class="badge">第 ${idx+1} 道鎖・${esc(step.title)}</span>
+    <aside class="side">${SCENE[r.scene]}<div class="srcs side-src">本房出自：${esc(roomSrc(r))}</div><p>${r.blurb}</p><div class="dots">${dots}</div></aside>
+    <section class="card" id="puz"><span class="badge">第 ${idx+1} 道鎖・${esc(step.title)}</span><span class="from">出處：${esc(stepSrc(r,step))}</span>
       <div class="qa">${step.q}</div>
       ${step.passage?extPassage():''}
       <div id="body"></div>
@@ -681,7 +701,7 @@ function roomClear(r){
   view='clear'; const g=$('#vGame');
   g.innerHTML=bar(r.name)+`<div class="card" style="text-align:center;max-width:620px;margin:20px auto"><div class="muted">這間房解開了，你得到數字碎片</div>
    <div style="font-family:var(--serif);font-weight:900;font-size:140px;line-height:1.1;color:var(--deep)">${r.digit}</div>
-   <div class="hintbox" style="text-align:left">這是課文的哪一段？寫在紙上記下來。寶盒要依段落順序輸入。</div>
+   <div class="hintbox" style="text-align:left">這間房出自<b>${esc(roomSrc(r))}</b>。把數字和段落一起記在紙上，寶盒要依課文段落順序輸入。</div>
    <div class="actions" style="justify-content:center"><button class="btn primary" id="bHub">回房間地圖</button></div></div>`;
   wireBar(); $('#bHub').onclick=goHub;
 }
@@ -696,8 +716,9 @@ function goChest(){
     const s=cur.st;
     g.innerHTML=bar('寶盒密碼鎖')+`<div class="card" id="puz"><span class="badge">最後的鎖</span>
      <div class="qa">${n} 枚碎片依<b>課文段落順序</b>排好，輸入 ${n} 位數密碼。</div>
+     <div class="muted" style="margin:-6px 0 10px">密碼依序是：${ROOMS.map(r=>esc(shortSrc(r))).join(' → ')}。</div>
      <div style="margin-bottom:8px">${chips}</div>
-     <div class="disp">${ROOMS.map((r,i)=>`<div><b>${s.v[i]||'?'}</b><small>第${ZH(r.para)}段</small></div>`).join('')}</div>
+     <div class="disp">${ROOMS.map((r,i)=>`<div><b>${s.v[i]||'?'}</b><small>${esc(shortSrc(r)).replace(' ','<br>')}</small></div>`).join('')}</div>
      <div class="keypad">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<button data-k="${n}">${n}</button>`).join('')}</div>
      ${cur.hintText?`<div class="hintbox">💡 ${esc(cur.hintText)}</div>`:''}
      <div class="actions"><button class="btn" id="bClr">清除</button><button class="btn primary" id="bChk" ${s.v.length===n?'':'disabled'}>打開寶盒</button></div></div>`;
@@ -755,7 +776,7 @@ function goWin(){
 function openText(){
   if(!SET.textAllowed) return;
   const d=document.createElement('div'); d.className='drawer';
-  const body=PARAS.map((p,i)=>`<p class="para"><span class="pn">第${ZH(i+1)}段</span>${esc(p).replace(/[①-⑳]/g,m=>`<button class="fn" data-n="${m}" aria-label="注釋${m.charCodeAt(0)-0x2460+1}">${m.charCodeAt(0)-0x2460+1}</button>`)}</p>`).join('');
+  const body=PARAS.map((p,i)=>`<p class="para"><span class="pn">${esc((ROOMS.find(r=>r.para===i+1)?shortSrc(ROOMS.find(r=>r.para===i+1)):`第${ZH(i+1)}段`))}</span>${esc(p).replace(/[①-⑳]/g,m=>`<button class="fn" data-n="${m}" aria-label="注釋${m.charCodeAt(0)-0x2460+1}">${m.charCodeAt(0)-0x2460+1}</button>`)}</p>`).join('');
   d.innerHTML=`<button class="chip" style="color:var(--ink);border-color:var(--ink);float:right" id="xClose">關閉</button><h3>兒時記趣　沈復</h3><div class="muted" style="margin-bottom:12px">點紅色數字看注釋。翻書時，計時仍在跑。</div>${body}<div class="notebox hide" id="nb"></div>`;
   document.body.appendChild(d);
   $('#xClose',d).onclick=()=>d.remove();
@@ -793,6 +814,13 @@ function teacherPanel(){
 }
 
 /* ===================== 老師預覽 ===================== */
+function srcText(){
+  const tail = API ? '…'+API.slice(-18) : '';
+  if(!API) return '⚠ 題庫來源：<b>遊戲內建題目</b>。index.html 的 API_URL 是空的，所以不會讀試算表。';
+  if(BANKSRC==='online') return `✓ 題庫來源：<b>線上試算表（即時）</b>　場次 ${esc(SET.session||'未設定')}　後台網址 ${esc(tail)}`;
+  if(BANKSRC==='cache') return `⚠ 題庫來源：<b>平板暫存的舊題目</b>，因為線上題庫讀取失敗或有錯誤（見下方紅框）。後台網址 ${esc(tail)}`;
+  return `⚠ 題庫來源：<b>遊戲內建題目</b>，因為連不到後台。後台網址 ${esc(tail)}`;
+}
 function askPreview(){ teacherPin('老師預覽','預覽時不用填班級組名、不會上傳成績，也不會動到這台平板上學生的進度。',enterPreview); }
 function enterPreview(){
   PREVIEW=true; S=fresh(); S.team='老師預覽'; S.t0=Date.now();
@@ -814,7 +842,7 @@ const TNAME={match:'配對',order:'排序',classify:'分類',choice:'選擇',dig
 async function reloadBank(m){
   if(!API){ toast('離線模式沒有線上題庫'); return; }
   toast('重新載入題庫中…');
-  const r=await loadBank(); BANKERRS=r.errs; BANKMSG=r.msg;
+  const r=await loadBank(); BANKERRS=r.errs; BANKMSG=r.msg; BANKSRC=r.src;
   if(r.errs.length){ if(m) m.remove(); previewPanel(); return; }
   applyConfig(r.c);
   if(m) m.remove();
@@ -834,6 +862,7 @@ function previewPanel(){
    <div class="actions" style="margin-top:0"><button class="btn primary" id="pReload">重新載入題庫</button>
      <button class="btn" id="pAns" ${canAns?'':'disabled'}>顯示這題答案</button>
      <button class="btn" id="pSkip" ${canAns?'':'disabled'}>跳過這道鎖</button></div>
+   <div class="srcline">${srcText()}</div>
    <h3 style="font-family:var(--serif);margin:18px 0 4px">跳到任一道鎖</h3>${list}
    <div class="jump"><button id="pChest">寶盒密碼鎖（${esc(CODE)}）</button><button id="pHub">房間地圖</button></div>
    <div class="actions"><button class="btn" id="pClose">關閉</button><button class="btn ghost" id="pExit" style="margin-left:auto">結束預覽</button></div></div>`;
@@ -857,8 +886,8 @@ function previewPanel(){
 
 /* ===================== 啟動 ===================== */
 async function loadBank(){
-  if(!API) return {c:null,msg:'',errs:[]};
-  let c=null, msg='', errs=[];
+  if(!API) return {c:null,msg:'',errs:[],src:'builtin'};
+  let c=null, msg='', errs=[], src='online';
   try{
     const ctl = typeof AbortController!=='undefined' ? new AbortController() : null;
     const tm = ctl ? setTimeout(()=>ctl.abort(),12000) : 0;
@@ -867,13 +896,32 @@ async function loadBank(){
     if(c && c.ok) sv(KEYCFG,c);
     else { errs=(c&&c.errors)||['後台回傳格式不對']; msg='線上題庫有錯誤，請老師在試算表執行「檢查題庫」。'; c=null; }
   }catch(e){ msg='連不到線上題庫。'; errs=['連不到線上題庫（網路或網址問題）']; }
-  if(!c){ const old=ld(KEYCFG); if(old&&old.ok){ c=old; msg+='暫用上次下載的題目，成績會先存在平板上。'; } else msg+='改用內建題目。'; }
-  return {c,msg,errs};
+  if(!c){ const old=ld(KEYCFG); if(old&&old.ok){ c=old; src='cache'; msg+='暫用上次下載的題目，成績會先存在平板上。'; } else { src='builtin'; msg+='改用內建題目。'; } }
+  return {c,msg,errs,src};
+}
+function bootEmbed(){
+  PREVIEW = true; document.body.classList.add('embed');
+  S = fresh(); S.team = '預覽'; S.t0 = Date.now();
+  $('#vTitle').classList.add('hide');
+  const g=$('#vGame'); g.classList.remove('hide'); g.innerHTML='<div class="card" style="margin-top:40px">等待編輯器送來題目…</div>';
+  window.addEventListener('message', e=>{
+    if(e.origin!==location.origin) return;
+    const d=e.data||{}; if(d.type!=='show') return;
+    try{
+      applyConfig(d.cfg);
+      if(d.view==='hub'){ ROOMS.forEach(r=>{ if(d.done&&d.done.includes(r.id)) S.digits[r.id]=r.digit; }); goHub(); return; }
+      const room=roomById(d.room);
+      if(!room||!room.steps.length){ g.innerHTML='<div class="card" style="margin-top:40px">這間房還沒有題目。</div>'; return; }
+      view='room'; startStep(room, Math.max(0,Math.min(d.idx||0, room.steps.length-1)));
+    }catch(err){ g.innerHTML='<div class="card" style="margin-top:40px">預覽暫時無法顯示：'+esc(String(err))+'</div>'; }
+  });
+  parent.postMessage({type:'ready'}, location.origin);
 }
 async function boot(){
+  if(EMBED) return bootEmbed();
   if(API){
     $('#titleRow').innerHTML='<span style="color:var(--deep)">正在載入題庫…</span>';
-    const r=await loadBank(); BANKMSG=r.msg; BANKERRS=r.errs;
+    const r=await loadBank(); BANKMSG=r.msg; BANKERRS=r.errs; BANKSRC=r.src;
     if(r.c) try{ applyConfig(r.c); }catch(e){ BANKMSG='題庫格式無法讀取，改用內建題目。'; BANKERRS.push('題庫格式無法讀取：'+e); }
   }
   if(/[?&]preview=1/.test(location.search)){ showTitle(); askPreview(); }
