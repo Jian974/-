@@ -149,11 +149,9 @@ body.embed #bTeacher,body.embed #bPrev,body.embed #bSnd,body.embed #bNet,body.em
 .bin .bh{font-family:var(--serif);font-weight:700;font-size:19px;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--net2)}
 .bin .bc{display:flex;flex-wrap:wrap;gap:8px}
 .bin .pick,.pool .cchip{width:auto;margin:0;text-align:left}
-.cols.match{position:relative;grid-template-columns:1fr 1fr;column-gap:64px}
-.cols.match .links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+.cols.match{grid-template-columns:1fr 1fr;column-gap:26px}
 .cols.match .pick.done{border-color:var(--pc,var(--moss));background:#eef3ee;background:color-mix(in srgb,var(--pc,var(--moss)) 13%,#fff);color:var(--ink)}
-.cols.match .pick.sel{position:relative;z-index:3}
-@media (max-width:520px){.cols.match{column-gap:30px}.cols.match .pick{font-size:16px;padding:10px 10px}}
+@media (max-width:520px){.cols.match{column-gap:12px}.cols.match .pick{font-size:16px;padding:10px 10px}}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 .toast{white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none;position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;background:var(--ink);color:#fff;padding:12px 24px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0007;animation:tp .25s}
 .toast.tbad{background:var(--crane)}
@@ -689,13 +687,13 @@ document.addEventListener('pointerup', e=>dragEnd(true,e));
 document.addEventListener('pointercancel', e=>dragEnd(false,e));
 const HOWTO = t => `<div class="howto">✋ ${t}</div>`;
 
-/* ----- 配對：點左邊、再點右邊（順序可反過來），配對成功就用線連起來 ----- */
+/* ----- 配對：點左邊、再點右邊（順序可反過來），配對成功的兩格換成同一個顏色 ----- */
 const PAIRC=['#2F5146','#B08A1E','#3F7FA0','#8C5A9E','#C0603A','#4F7A52','#A04466','#6B6B2F'];
 function dMatch(){
   const s=cur.st; s.order=s.order||[]; if(s.selR===undefined) s.selR=null;
   const col=id=>{ const k=s.order.indexOf(id); return k<0?'':`style="--pc:${PAIRC[k%PAIRC.length]}"`; };
-  $('#body').innerHTML=`<div class="howto">先點左邊的詞語，再點右邊對應的意思（反過來也可以）。配對正確會用線連起來。</div>
-   <div class="cols match" id="mcols"><svg class="links" id="links" aria-hidden="true"></svg>
+  $('#body').innerHTML=`<div class="howto">先點左邊的詞語，再點右邊對應的意思（反過來也可以）。配對正確的兩格會變成同一個顏色。</div>
+   <div class="cols match" id="mcols">
    <div>${s.L.map((x,i)=>`<button class="pick ${s.done.has(x.id)?'done':''} ${s.sel===i?'sel':''}" data-l="${i}" data-id="${x.id}" ${col(x.id)}>${esc(x.t)}</button>`).join('')}</div>
    <div>${s.R.map((x,j)=>`<button class="pick ${x.id>=0&&s.done.has(x.id)?'done':''} ${s.selR===j?'sel':''}" data-r="${j}" data-id="${x.id}" ${x.id>=0?col(x.id):''}>${esc(x.t)}</button>`).join('')}</div></div>`;
   const tryPair=(li,ri)=>{
@@ -709,20 +707,8 @@ function dMatch(){
     if(b.dataset.r!==undefined){ const j=+b.dataset.r; if(s.sel!==null) return tryPair(s.sel,j); s.selR=(s.selR===j)?null:j; return dMatch(); }
   };
   $('#body').onpointerdown=null;
-  requestAnimationFrame(drawLinks);
 }
-function drawLinks(){
-  const box=$('#mcols'), svg=$('#links'); if(!box||!svg||!cur||!cur.st||!cur.st.order) return;
-  const B=box.getBoundingClientRect(); svg.setAttribute('viewBox',`0 0 ${B.width} ${B.height}`);
-  svg.innerHTML=cur.st.order.map((id,k)=>{
-    const l=box.querySelector(`.pick[data-l][data-id="${id}"]`), r=box.querySelector(`.pick[data-r][data-id="${id}"]`); if(!l||!r) return '';
-    const a=l.getBoundingClientRect(), c=r.getBoundingClientRect();
-    const x1=a.right-B.left, y1=a.top+a.height/2-B.top, x2=c.left-B.left, y2=c.top+c.height/2-B.top, dx=Math.max(18,(x2-x1)/2), col=PAIRC[k%PAIRC.length];
-    return `<path d="M${x1} ${y1}C${x1+dx} ${y1},${x2-dx} ${y2},${x2} ${y2}" stroke="${col}" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="${x1}" cy="${y1}" r="5.5" fill="${col}"/><circle cx="${x2}" cy="${y2}" r="5.5" fill="${col}"/>`;
-  }).join('');
-}
-window.addEventListener('resize',()=>requestAnimationFrame(drawLinks));
-if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>drawLinks());
+
 /* ----- 排序 ----- */
 function dOrder(){
   const s=cur.st, n=s.slots.length, full=s.slots.every(x=>x);
