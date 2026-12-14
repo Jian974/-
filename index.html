@@ -203,6 +203,10 @@ let CODE = '3542';  // 內建題庫的寶盒密碼；連上線上題庫後會依
    留空＝離線模式，使用本檔內建題目，不回傳成績。
    也可以在網址後面加 ?api=網址 臨時指定。 */
 const API_URL = 'https://script.google.com/macros/s/AKfycbyrHILorLn-USVoFigsOOr6UHdL9zHcmaPCO2HD2FODvVyC9YVG46Nbl0Z7jqjIY-8ACA/exec';
+
+/* 平板上的遊戲進度保留多久（小時）。最後一次操作超過這個時間，就清掉進度回到首頁。
+   未上傳的成績紀錄不會被清掉，連上網路後照常補送。 */
+const KEEP_HOURS = 24;
 const API = (()=>{ try{ return new URLSearchParams(location.search).get('api') || API_URL; }catch(e){ return API_URL; } })();
 
 /* ===================== 課文與注釋 ===================== */
@@ -359,6 +363,12 @@ const fresh = () => ({team:'',t0:0,penalty:0,hints:0,rooms:{},digits:{},bossStep
 function ld(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let S = Object.assign(fresh(), ld(KEY)||{});
+function expired(){ const last = S.at || S.finishedAt || S.t0; return !!S.t0 && Date.now() - last > KEEP_HOURS*3600*1000; }
+function resetExpired(){
+  S = fresh(); sv(KEY,S);
+  try{ sessionStorage.removeItem('ertongjiqu-view'); }catch(e){}
+}
+if(expired()) resetExpired();
 let SET = Object.assign({}, DEFAULT_SET, ld(KEYSET)||{});
 let REMOTE = false, BANKMSG = '', BANKERRS = [], BANKSRC = '';
 const ZH = n => '〇一二三四五六七八九十'[n] || String(n);
@@ -393,7 +403,7 @@ function updNet(){ const n=$('#bNet'); if(n){ n.classList.toggle('hide',!Q.lengt
 setInterval(flush,15000); window.addEventListener('online',flush);
 let PREVIEW = false;
 const EMBED = /[?&]embed=1/.test(location.search);   // 被網頁編輯器嵌入當即時預覽
-const save = () => { if(!PREVIEW) sv(KEY,S); }, saveSet = () => sv(KEYSET,SET);
+const save = () => { if(!PREVIEW){ S.at = Date.now(); sv(KEY,S); } }, saveSet = () => sv(KEYSET,SET);
 let cur = null;   // 目前步驟的暫時狀態
 let view = 'title';
 
@@ -475,7 +485,10 @@ function toggleSound(){
   const b=$('#bSnd'); if(b) b.textContent=SND.on?'♪ 音樂開':'♪ 靜音';
 }
 document.addEventListener('pointerdown',()=>{ actx(); startMusic(); });
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopMusic(); });
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ stopMusic(); return; }
+  if(!PREVIEW && !EMBED && expired()){ resetExpired(); document.querySelectorAll('.modal,.drawer').forEach(x=>x.remove()); showTitle(); toast('超過 '+KEEP_HOURS+' 小時沒有操作，已清除上次的進度'); }
+});
 
 /* ===================== 外框：上方列 ===================== */
 function bar(title,{back=true}={}){
