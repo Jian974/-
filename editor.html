@@ -120,7 +120,7 @@ textarea.in{resize:vertical;min-height:84px}
 .types button b{display:block;font-size:17px}
 .types button span{font-size:13px;color:var(--muted)}
 .bk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
-.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;background:var(--deep);color:var(--paper);padding:10px 22px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0005}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;background:var(--deep);color:var(--paper);padding:10px 22px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0005}
 .toast.bad{background:var(--warn)}
 </style>
 <div id="layer"></div>
@@ -323,7 +323,7 @@ function reopen(){ let o=null; try{ o=JSON.parse(sessionStorage.getItem(KEYOPEN)
   if(r.steps.length){ cur={kind:'step',tab:o.tab||'main'}; openStep(o.rid, Math.min(o.idx, r.steps.length-1)); } }
 function closeModal(){ cur=null; keepOpen(); $('#layer').innerHTML=''; drawBoard(); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && cur && !document.querySelector('.ov .small')) closeModal(); });
-function fitFrame(){ const f=$('#frame'), i=$('#ifr'); if(!f||!i) return; const k=Math.min(f.clientWidth/820, f.clientHeight/1100); i.style.transform=`scale(${k})`; }
+function fitFrame(){ const f=$('#frame'), i=$('#ifr'); if(!f||!i) return; const k=Math.min(f.clientWidth/820, f.clientHeight/1100); i.style.transform=`scale(${k})`; i.style.left=Math.max(0,(f.clientWidth-820*k)/2)+'px'; }
 
 let iframeReady=false, pvTimer=0;
 window.addEventListener('message',e=>{ if(e.origin===location.origin && e.data && e.data.type==='ready'){ iframeReady=true; sendPreview(); } });
@@ -341,8 +341,8 @@ function openStep(rid,idx){
   shell(`${r.name}・第 ${idx+1} 道鎖`,[['main','內容'],['hint','提示與解說'],['adv','進階']]);
   $('#pvnav').innerHTML=`<button class="b sm" id="pPrev" ${idx===0?'disabled':''}>‹ 上一道</button><span>${idx+1} / ${r.steps.length}</span><button class="b sm" id="pNext" ${idx>=r.steps.length-1?'disabled':''}>下一道 ›</button>`;
   $('#pPrev').onclick=()=>openStep(rid,idx-1); $('#pNext').onclick=()=>openStep(rid,idx+1);
-  $('#foot').innerHTML=`<span style="flex:1;font-size:13px;color:var(--muted)">修改會即時反映在左邊預覽；全部改完再按上方「儲存到試算表」。</span><button class="b pri" id="fDone">完成</button>`;
-  $('#fDone').onclick=closeModal;
+  $('#foot').innerHTML=`<span style="flex:1;font-size:13px;color:var(--muted)">修改會即時反映在左邊預覽。</span><button class="b" id="fSave">儲存到試算表</button><button class="b pri" id="fDone">完成</button>`;
+  $('#fDone').onclick=closeModal; $('#fSave').onclick=()=>{ closeModal(); save(false); };
   drawForm();
 }
 function openRoom(rid){
@@ -351,8 +351,8 @@ function openRoom(rid){
   keepOpen();
   shell(`房間：${r.name}`,[['main','房間設定']]);
   $('#pvnav').innerHTML='<span style="font-size:13px;color:var(--muted)">預覽顯示這間房的第一道鎖，左側是場景圖與開場文字</span>';
-  $('#foot').innerHTML=`${rid==='boss'?'':'<button class="b danger" id="fDel">刪除這間房</button>'}<span style="flex:1"></span><button class="b pri" id="fDone">完成</button>`;
-  $('#fDone').onclick=closeModal;
+  $('#foot').innerHTML=`${rid==='boss'?'':'<button class="b danger" id="fDel">刪除這間房</button>'}<span style="flex:1"></span><button class="b" id="fSave">儲存到試算表</button><button class="b pri" id="fDone">完成</button>`;
+  $('#fDone').onclick=closeModal; $('#fSave').onclick=()=>{ closeModal(); save(false); };
   const d=$('#fDel'); if(d) d.onclick=async()=>{
     const v=await ask('刪除房間',`<p>確定刪除「${esc(r.name)}」和裡面的 ${r.steps.length} 道鎖？<br>要按「儲存到試算表」才會真的寫入；儲存前會自動備份。</p>`,[{t:'取消',v:'no'},{t:'刪除',v:'yes',cls:'danger'}]);
     if(v!=='yes') return; rooms=rooms.filter(x=>x.id!==rid); closeModal(); changed(); };
@@ -373,7 +373,8 @@ function strList(key,arr,ph,opts={}){
 function drawForm(){
   const r=rooms.find(x=>x.id===cur.rid); const F=$('#form'); if(!r) return;
   if(cur.kind==='room'){
-    F.innerHTML = fld('房間名稱',inp('name',r.name))
+    const rerr=validate().filter(e=>e.rid===r.id&&e.idx<0);
+    F.innerHTML = (rerr.length?`<div class="errs"><b>這間房需要修正：</b><ul>${rerr.map(e=>`<li>${esc(e.msg)}</li>`).join('')}</ul></div>`:'') + fld('房間名稱',inp('name',r.name))
       + fld('場景圖',`<select class="in" data-f="scene">${SCENES.map(s=>`<option value="${s[0]}" ${r.scene===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select>`)
       + (r.id==='boss'?'':fld('課文段落（第幾段）',`<input class="in" type="number" min="1" max="20" data-f="para" value="${esc(r.para)}" style="width:120px">`,'寶盒密碼依這個數字由小到大排列。'))
       + fld('出處說明',inp('src',r.src,'例如：第二段・分述一：夏蚊成雷'),'顯示在房間標籤與寶盒格子下方；「：」前面的部分會出現在寶盒。')
@@ -446,9 +447,10 @@ function bindForm(r,st){
   };
 }
 function refreshErrs(){
-  if(!cur||cur.kind!=='step') return;
-  const old=$('#form .errs'); const errs=validate().filter(e=>e.rid===cur.rid&&e.idx===cur.idx);
-  const html=errs.length?`<b>這道鎖需要修正：</b><ul>${errs.map(e=>`<li>${esc(e.msg)}</li>`).join('')}</ul>`:'';
+  if(!cur) return;
+  const room=cur.kind==='room';
+  const old=$('#form .errs'); const errs=validate().filter(e=>e.rid===cur.rid&&(room?e.idx<0:e.idx===cur.idx));
+  const html=errs.length?`<b>${room?'這間房':'這道鎖'}需要修正：</b><ul>${errs.map(e=>`<li>${esc(e.msg)}</li>`).join('')}</ul>`:'';
   if(old){ if(html) old.innerHTML=html; else old.remove(); }
   else if(html){ const d=document.createElement('div'); d.className='errs'; d.innerHTML=html; $('#form').prepend(d); }
 }

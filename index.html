@@ -78,6 +78,8 @@ body.embed #bTeacher,body.embed #bPrev,body.embed #bSnd,body.embed #bNet,body.em
 .chip.time{font-variant-numeric:tabular-nums;min-width:110px;text-align:center}
 .chip:disabled{opacity:.4}
 .chip.time:disabled{opacity:1}
+@media (max-width:900px){.bar{flex-wrap:wrap;row-gap:8px}.bar .t{flex:1 1 100%;order:-1;font-size:18px}.chip{min-height:44px;padding:4px 12px;font-size:16px}.chip.time{min-width:84px}}
+@media (max-width:520px){.bar{position:static}.side{grid-template-columns:110px 1fr}.side p{font-size:15px}.toast{top:auto;bottom:24px}#app{padding:0 12px 32px}.chip{padding:4px 10px;font-size:15px}.card{padding:20px 18px}.door{grid-template-columns:110px 1fr}}
 .card{background:var(--net);border-radius:22px;padding:26px 30px;box-shadow:0 10px 26px #2F514633;position:relative}
 .card h2{font-family:var(--serif);font-weight:900;font-size:28px;margin:0 0 6px}
 .muted{color:#4d6470;font-size:17px}
@@ -138,18 +140,18 @@ body.embed #bTeacher,body.embed #bPrev,body.embed #bSnd,body.embed #bNet,body.em
 @keyframes fl{0%{opacity:.32}100%{opacity:0}}
 .pick.drag{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .pick.dragging{opacity:.35}
-.ghost{position:fixed;left:0;top:0;z-index:100;pointer-events:none;margin:0!important;box-shadow:0 14px 30px #1E383055;border-color:var(--deep)!important;background:#fff!important;opacity:.96;cursor:grabbing}
+.drag-ghost{position:fixed;left:0;top:0;z-index:100;pointer-events:none;margin:0!important;box-shadow:0 14px 30px #1E383055;border-color:var(--deep)!important;background:#fff!important;opacity:.96;cursor:grabbing}
 .over{outline:3px solid var(--deep)!important;outline-offset:2px;background:#F4EFB8!important}
 .howto{font-size:15px;color:#4d6470;margin:-6px 0 12px}
-.pool{min-height:64px;border-radius:14px;padding:6px;margin:0 -6px 10px}
+.pool{min-height:64px;border-radius:14px;padding:6px 0;margin:0 0 10px}
 .bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
 .bin{border:2px dashed #9db6bf;border-radius:14px;background:#ffffff90;padding:10px;min-height:120px}
 .bin .bh{font-family:var(--serif);font-weight:700;font-size:19px;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--net2)}
 .bin .bc{display:flex;flex-wrap:wrap;gap:8px}
-.bin .pick,.pool .chip{width:auto;margin:0}
+.bin .pick,.pool .cchip{width:auto;margin:0;text-align:left}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
-.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;background:var(--ink);color:#fff;padding:12px 24px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0007;animation:tp .25s}
-.toast.bad{background:var(--crane)}
+.toast{pointer-events:none;position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;background:var(--ink);color:#fff;padding:12px 24px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0007;animation:tp .25s}
+.toast.tbad{background:var(--crane)}
 @keyframes tp{from{opacity:0;transform:translate(-50%,-10px)}}
 .lock{position:absolute;inset:0;background:#14232bee;color:#fff;border-radius:22px;display:grid;place-items:center;text-align:center;z-index:5}
 .lock b{font-family:var(--serif);font-size:72px;color:var(--gold);display:block}
@@ -175,7 +177,7 @@ textarea.wr{width:100%;min-height:130px;font:inherit;font-size:21px;padding:14px
 .stats div{background:var(--net);border:1px solid #2F514633;border-radius:16px;padding:12px 26px;min-width:150px}
 .stats b{display:block;font-family:var(--serif);font-size:34px;color:var(--deep)}
 .sentence{background:var(--net);color:var(--ink);border-radius:18px;padding:18px 24px;font-family:var(--serif);font-size:22px;max-width:760px;margin:0 auto;text-align:left}
-@media (max-width:860px){.room{grid-template-columns:1fr}.side{position:static}.hub-grid{grid-template-columns:1fr}.cols{grid-template-columns:1fr}.chest{flex-wrap:wrap}.bar .t{font-size:18px}}
+@media (max-width:860px){.room{grid-template-columns:1fr}.side{position:static;display:grid;grid-template-columns:minmax(120px,210px) 1fr;column-gap:14px;align-items:start}.side svg{grid-row:1/span 3}.side .side-src{margin:2px 0 0}.side p{margin:8px 0 0}.side .dots{grid-column:1/-1}.hub-grid{grid-template-columns:1fr}.cols{grid-template-columns:1fr}.chest{flex-wrap:wrap}.bar .t{font-size:18px}}
 </style>
 
 <script>
@@ -399,7 +401,7 @@ const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.f
 const roomById = id => id==='boss'?BOSS:ROOMS.find(r=>r.id===id);
 const fmt = ms => { const s=Math.max(0,Math.floor(ms/1000)); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
 const elapsed = () => ((S.finishedAt||Date.now()) - S.t0) + S.penalty*1000;
-function toast(msg,cls=''){ const t=document.createElement('div'); t.className='toast '+cls; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1900); }
+function toast(msg,cls=''){ const t=document.createElement('div'); t.className='toast '+(cls==='bad'?'tbad':cls); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1900); }
 function shake(){ const c=$('#puz'); if(c){c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');} }
 function hintsLeft(){ return Math.max(0,SET.hints-S.hints); }
 
@@ -669,7 +671,7 @@ document.addEventListener('pointermove', e=>{
     if(Math.hypot(e.clientX-d.x0, e.clientY-d.y0) < 8) return;
     const r=d.el.getBoundingClientRect();
     d.dx=d.x0-r.left; d.dy=d.y0-r.top;
-    d.ghost=d.el.cloneNode(true); d.ghost.classList.add('ghost'); d.ghost.style.width=r.width+'px';
+    d.ghost=d.el.cloneNode(true); d.ghost.classList.add('drag-ghost'); d.ghost.style.width=r.width+'px';
     document.body.appendChild(d.ghost); d.el.classList.add('dragging');
   }
   e.preventDefault();
@@ -736,16 +738,17 @@ function dOrder(){
 function dClassify(){
   const s=cur.st, step=cur.step, all=s.items.every(x=>s.pick[x.id]!==undefined);
   if(s.sel===undefined) s.sel=null;
-  const chip=x=>`<button class="pick drag chip ${s.sel===x.id?'sel':''}" data-id="${x.id}">${esc(x.t)}</button>`;
+  const chip=x=>`<button class="pick drag cchip ${s.sel===x.id?'sel':''}" data-id="${x.id}">${esc(x.t)}</button>`;
   const pool=s.items.filter(x=>s.pick[x.id]===undefined);
   $('#body').innerHTML=HOWTO('把句子拖進對應的類別；也可以先點句子、再點類別。放錯了就把它拖回下方。')
-   +`<div class="bins">${step.cats.map((c,k)=>`<div class="bin" data-drop="bin" data-c="${k}"><div class="bh">${esc(c)}</div><div class="bc">${s.items.filter(x=>s.pick[x.id]===k).map(chip).join('')||'<span class="muted">拖到這裡</span>'}</div></div>`).join('')}</div>
+   +`<div class="bins">${step.cats.map((c,k)=>`<div class="bin" data-drop="bin" data-c="${k}" tabindex="0" role="button" aria-label="放進「${esc(c)}」"><div class="bh">${esc(c)}</div><div class="bc">${s.items.filter(x=>s.pick[x.id]===k).map(chip).join('')||'<span class="muted">拖到這裡</span>'}</div></div>`).join('')}</div>
    <div class="pool" data-drop="pool">${pool.length?pool.map(chip).join(''):'<span class="muted">句子都分好了</span>'}</div>`
    +(s.fb?`<div class="bad">${s.fb}</div>`:'')+`<div class="actions"><button class="btn primary" id="bChk" ${all&&!cur.solved?'':'disabled'}>確認分類</button></div>`;
+  $('#body').onkeydown=e=>{ const bin=e.target.closest('.bin'); if(bin&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); bin.click(); } };
   const place=(id,k)=>{ if(k===null) delete s.pick[id]; else s.pick[id]=k; s.sel=null; s.fb=''; dClassify(); };
   $('#body').onclick=e=>{
     if(dropClick(e)||locked()||cur.solved) return;
-    const c=e.target.closest('.chip');
+    const c=e.target.closest('.cchip');
     if(c){ const id=+c.dataset.id;
       if(s.pick[id]!==undefined) return place(id,null);           // 籃子裡的句子：點一下拿回下方
       s.sel = s.sel===id ? null : id; return dClassify(); }
@@ -757,7 +760,7 @@ function dClassify(){
       else { s.fb=`有 ${w} 項分錯了。`; penalize('分類有誤'); dClassify(); }
     }
   };
-  dragable($('#body'), '.chip', (el,t)=>{
+  dragable($('#body'), '.cchip', (el,t)=>{
     const id=+el.dataset.id;
     if(t.dataset.drop==='bin') place(id, +t.dataset.c);
     else if(t.dataset.drop==='pool') place(id, null);
@@ -884,6 +887,7 @@ function teacherPin(title,html,onOk){
   document.body.appendChild(m);
   $('#pc',m).onclick=()=>m.remove();
   $('#po',m).onclick=()=>{ if($('#pin',m).value===SET.pin){ m.remove(); onOk(); } else $('#pe',m).textContent='密碼不對'; };
+  $('#pin',m).addEventListener('keydown',e=>{ if(e.key==='Enter') $('#po',m).click(); });
   setTimeout(()=>$('#pin',m).focus(),50);
 }
 function teacherGate(){ teacherPin('老師設定','輸入密碼後可調整規則、查看答案。',teacherPanel); }
