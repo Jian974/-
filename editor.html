@@ -312,10 +312,16 @@ function shell(title, tabs){
       <div class="ed-b" id="form"></div><div class="ed-f" id="foot"></div></div></div></div>`;
   $('#xClose').onclick=closeModal;
   $('#ov').addEventListener('mousedown',e=>{ if(e.target.id==='ov') closeModal(); });
-  $('#tabs').onclick=e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; cur.tab=b.dataset.tab; $('#tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); drawForm(); };
+  $('#tabs').onclick=e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; cur.tab=b.dataset.tab; keepOpen(); $('#tabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); drawForm(); };
   fitFrame(); new ResizeObserver(fitFrame).observe($('#frame'));
 }
-function closeModal(){ cur=null; $('#layer').innerHTML=''; drawBoard(); }
+const KEYOPEN='ertongjiqu-editor-open';
+function keepOpen(){ try{ if(cur) sessionStorage.setItem(KEYOPEN,JSON.stringify(cur)); else sessionStorage.removeItem(KEYOPEN); }catch(e){} }
+function reopen(){ let o=null; try{ o=JSON.parse(sessionStorage.getItem(KEYOPEN)); }catch(e){}
+  if(!o) return; const r=rooms.find(x=>x.id===o.rid); if(!r) return;
+  if(o.kind==='room') return openRoom(o.rid);
+  if(r.steps.length){ cur={kind:'step',tab:o.tab||'main'}; openStep(o.rid, Math.min(o.idx, r.steps.length-1)); } }
+function closeModal(){ cur=null; keepOpen(); $('#layer').innerHTML=''; drawBoard(); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && cur && !document.querySelector('.ov .small')) closeModal(); });
 function fitFrame(){ const f=$('#frame'), i=$('#ifr'); if(!f||!i) return; const k=Math.min(f.clientWidth/820, f.clientHeight/1100); i.style.transform=`scale(${k})`; }
 
@@ -331,6 +337,7 @@ function sendPreview(){
 function openStep(rid,idx){
   const r=rooms.find(x=>x.id===rid); if(!r||!r.steps[idx]) return;
   cur={kind:'step',rid,idx,tab:(cur&&cur.kind==='step'&&cur.tab)||'main'}; iframeReady=false;
+  keepOpen();
   shell(`${r.name}・第 ${idx+1} 道鎖`,[['main','內容'],['hint','提示與解說'],['adv','進階']]);
   $('#pvnav').innerHTML=`<button class="b sm" id="pPrev" ${idx===0?'disabled':''}>‹ 上一道</button><span>${idx+1} / ${r.steps.length}</span><button class="b sm" id="pNext" ${idx>=r.steps.length-1?'disabled':''}>下一道 ›</button>`;
   $('#pPrev').onclick=()=>openStep(rid,idx-1); $('#pNext').onclick=()=>openStep(rid,idx+1);
@@ -341,6 +348,7 @@ function openStep(rid,idx){
 function openRoom(rid){
   const r=rooms.find(x=>x.id===rid); if(!r) return;
   cur={kind:'room',rid,idx:0,tab:'main'}; iframeReady=false;
+  keepOpen();
   shell(`房間：${r.name}`,[['main','房間設定']]);
   $('#pvnav').innerHTML='<span style="font-size:13px;color:var(--muted)">預覽顯示這間房的第一道鎖，左側是場景圖與開場文字</span>';
   $('#foot').innerHTML=`${rid==='boss'?'':'<button class="b danger" id="fDel">刪除這間房</button>'}<span style="flex:1"></span><button class="b pri" id="fDone">完成</button>`;
@@ -526,7 +534,7 @@ $('#bBackup').onclick=showBackups;
 $('#bStudent').onclick=()=>window.open('index.html?preview=1','_blank');
 $('#bReload').onclick=async()=>{
   if(JSON.stringify(rooms)!==saved){ const v=await ask('重新載入','<p>重新載入會丟掉還沒儲存的修改。</p>',[{t:'取消',v:'no'},{t:'重新載入',v:'yes',cls:'danger'}]); if(v!=='yes') return; ls(DRAFT,null); }
-  load().catch(err=>toast('載入失敗：'+err.message,true));
+  const was=cur; load().then(()=>{ if(was) reopen(); }).catch(err=>toast('載入失敗：'+err.message,true));
 };
 
 /* ============ 啟動 ============ */
@@ -535,7 +543,7 @@ $('#bReload').onclick=async()=>{
   if(!API){ $('#state').textContent='沒有後台網址'; return; }
   ls('ertongjiqu-editor-api',API);
   await login(false);
-  try{ await load(); }catch(err){ $('#state').textContent='載入失敗'; await ask('載入失敗',`<p>${esc(err.message)}</p>`,[{t:'知道了',v:'ok',cls:'pri'}]); }
+  try{ await load(); reopen(); }catch(err){ $('#state').textContent='載入失敗'; await ask('載入失敗',`<p>${esc(err.message)}</p>`,[{t:'知道了',v:'ok',cls:'pri'}]); }
 })();
 </script>
 </body>
