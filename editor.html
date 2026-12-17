@@ -123,6 +123,19 @@ textarea.in{resize:vertical;min-height:84px}
 .toast{pointer-events:none;position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;background:var(--deep);color:var(--paper);padding:10px 22px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0005}
 .toast.bad{background:var(--warn)}
 </style>
+<style>
+/* ===== 美術：與遊戲一致的紙張紋理與墨線外框 ===== */
+body{background-color:#B7CDC2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .22 0 0 0 0 .19 0 0 0 .10 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");background-attachment:fixed}
+.lane{border:2.5px solid #1E3830;box-shadow:4px 4px 0 #1E3830;background:#F7F9F2cc}
+.c{border:2px solid #1E3830;box-shadow:3px 3px 0 #1E3830}
+.c.add{box-shadow:none}
+.c.bad{box-shadow:0 0 0 3px #C8453B,3px 3px 0 #1E3830}
+.b{border:2px solid #1E3830;box-shadow:0 2px 0 #1E3830}.b.ghost{border-color:currentColor;box-shadow:none}
+.dlg{border:3px solid #1E3830;box-shadow:8px 8px 0 #1E3830}
+.notice{border:2px solid #1E383033;border-left-width:6px}
+.lane-h .tag{border:2px solid #1E3830}
+.toast{border:2px solid #1E3830}
+</style>
 <div id="layer"></div>
 
 <script>
@@ -155,15 +168,19 @@ let API='', PW='', CFG=null, HASH='', rooms=[], saved='', loadErrs=[];
 const DRAFT='ertongjiqu-editor-draft';
 
 /* ============ 連線 ============ */
+const API_RE=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+const EDITOR_DEV=(()=>{ try{ let d=localStorage.getItem('ertongjiqu-editor-dev'); if(!/^[a-z0-9]{6}$/.test(d||'')){ d=''; while(d.length<6) d+=Math.random().toString(36).slice(2,8); d=d.slice(0,6); localStorage.setItem('ertongjiqu-editor-dev',d); } return d; }catch(e){ return 'nostore'; } })();
+let API_OVERRIDE=false;
 async function findApi(){
-  const q=new URLSearchParams(location.search).get('api'); if(q) return q;
+  /* ?api= 只在 localhost / 127.0.0.1 且符合 Apps Script 網址格式時採用（測試用） */
+  try{ const q=new URLSearchParams(location.search).get('api')||''; if((location.hostname==='localhost'||location.hostname==='127.0.0.1')&&API_RE.test(q)){ API_OVERRIDE=true; return q; } }catch(e){}
   try{ const t=await (await fetch('index.html',{cache:'no-store'})).text(); const m=t.match(/const API_URL = '([^']*)'/); if(m&&m[1]) return m[1]; }catch(e){}
-  const k=ls('ertongjiqu-editor-api'); if(k) return k;
   const v=await ask('找不到後台網址','<p>請貼上 Apps Script「網頁應用程式」網址（結尾是 /exec）。<br>之後只要把網址填進 index.html 的 API_URL，這一步就會自動完成。</p><input class="in" id="apiIn" placeholder="https://script.google.com/macros/s/…/exec">',[{t:'確定',v:'ok',cls:'pri'}]);
-  return lastInput.trim();
+  const u=(lastInput||'').trim();
+  return API_RE.test(u)?u:'';
 }
 async function post(o){
-  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:PW},o))});
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:PW,dev:EDITOR_DEV},o))});
   return r.json();
 }
 async function login(force){
@@ -541,9 +558,10 @@ $('#bReload').onclick=async()=>{
 
 /* ============ 啟動 ============ */
 (async()=>{
+  try{ localStorage.removeItem('ertongjiqu-editor-api'); }catch(e){}   // 清掉舊版留下的網址
   API=await findApi();
   if(!API){ $('#state').textContent='沒有後台網址'; return; }
-  ls('ertongjiqu-editor-api',API);
+  if(API_OVERRIDE){ const b=document.createElement('div'); b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9999;background:#c62828;color:#fff;text-align:center;font:700 14px/22px sans-serif'; b.textContent='⚠ 測試模式：連到非預設後端'; document.body.appendChild(b); }
   await login(false);
   try{ await load(); reopen(); }catch(err){ $('#state').textContent='載入失敗'; await ask('載入失敗',`<p>${esc(err.message)}</p>`,[{t:'知道了',v:'ok',cls:'pri'}]); }
 })();
